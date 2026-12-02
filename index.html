@@ -1,0 +1,1326 @@
+<!doctype html>
+<!--
+  RÉUNIONS & ACTIONS DEMO — préparation des réunions d'une association
+  (ordre du jour, présents, compte-rendu) et suivi des actions décidées.
+  Version de démonstration : données fictives uniquement.
+
+  Version 1.2 — 02/12/2026 : bouton « 📘 Fiche de formation » dans le
+  bandeau (ouvre fiche-formation.html, placée à côté de ce fichier).
+  Version 1.1 — 02/12/2026 : nouvel habillage sur le design de la famille
+  « associations » (Adhérents & Cotisations, Bénévoles et Missions) :
+  bandeau, tuiles, onglets-boutons, tableaux
+  triables, fenêtres déplaçables, impression dans la page, pied de page.
+  Paramètres et Données deviennent des onglets. Textes au vouvoiement.
+  Données de démonstration fictives (onglet Données → « Recharger la
+  démonstration »), clé de stockage propre à la démo. Tableaux : un clic
+  sur un titre de colonne trie, un second clic inverse l'ordre. Rappel d'export à la
+  fermeture si des données ont changé depuis le dernier export.
+  Corrigé : la tuile « Actions non soldées » affiche bien les seules
+  actions non soldées.
+  Version 1.0 : réunions, actions liées, classement d'une réunion
+  seulement si toutes ses actions sont soldées, export / import JSON.
+
+  Copyright (C) 2026  JLApplis (contact@jlapplis.fr)
+
+  Fichier unique (HTML + JavaScript), sans serveur : les données sont
+  enregistrées dans le navigateur (localStorage) de l'ordinateur utilisé.
+  Pour les transmettre, utiliser l'onglet Données (export / import JSON).
+
+  This program is free software: you can redistribute it and/or modify
+  it under the terms of the GNU General Public License as published by
+  the Free Software Foundation, either version 3 of the License, or
+  (at your option) any later version.
+
+  This program is distributed in the hope that it will be useful,
+  but WITHOUT ANY WARRANTY; without even the implied warranty of
+  MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+  GNU General Public License for more details.
+
+  You should have received a copy of the GNU General Public License
+  along with this program.  If not, see <https://www.gnu.org/licenses/>.
+-->
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Réunions &amp; Actions DEMO</title>
+<style>
+  :root{
+    --bg:#f8f7f4;
+    --surface:#ffffff;
+    --surface-2:#f1efe8;
+    --ink:#2c2c2a;
+    --ink-soft:#5f5e5a;
+    --ink-faint:#8f8d85;
+    --line:#d3d1c7;
+    --accent:#378ade;
+    --accent-deep:#27639f;
+    --accent-ink:#ffffff;
+    --accent-soft:#e6f1fb;
+    --accent-soft-ink:#183e63;
+    --success:#1d9e75;
+    --success-soft:#e1f5ee;
+    --success-soft-ink:#085041;
+    --warm:#ba7517;
+    --warm-soft:#faeeda;
+    --warm-soft-ink:#7a5210;
+    --danger:#a32d2d;
+    --danger-soft:#fcebeb;
+    --radius:10px;
+    --radius-sm:6px;
+    --shadow:0 2px 8px rgba(0,0,0,.08);
+    --shadow-sm:0 1px 4px rgba(0,0,0,.06);
+  }
+
+  *{box-sizing:border-box;}
+  html,body{margin:0;padding:0;}
+  body{background:var(--bg);color:var(--ink);font-family:"Work Sans",system-ui,sans-serif;font-size:15px;line-height:1.45;}
+  h1,h2,h3{font-family:"Fraunces",Georgia,serif;font-weight:600;margin:0;}
+  button,input,select,textarea{font-family:inherit;font-size:inherit;color:inherit;}
+  button{cursor:pointer;}
+  :focus-visible{outline:2px solid var(--accent);outline-offset:2px;}
+  @media (prefers-reduced-motion: reduce){*{animation-duration:.001ms !important;transition-duration:.001ms !important;}}
+
+  .shell{max-width:1280px;margin:0 auto;padding:0 16px 72px;}
+
+  /* Bandeau */
+  .hero-wrap{background:var(--accent-deep);color:#fff;}
+  .hero-inner{max-width:1280px;margin:0 auto;padding:22px 16px 26px;position:relative;}
+  .title{font-size:clamp(1.7rem,4vw,2.6rem);font-weight:700;text-transform:uppercase;letter-spacing:.01em;color:#fff;}
+  .subtitle{color:rgba(255,255,255,.82);max-width:60ch;margin-top:8px;font-size:.92rem;}
+  .status-line{margin-top:14px;font-size:.85rem;color:rgba(255,255,255,.8);display:flex;align-items:center;gap:8px;}
+  .status-dot{width:8px;height:8px;border-radius:50%;background:var(--warm);flex:none;}
+  .status-dot.ok{background:var(--success);}
+  .hero-liens{margin-top:14px;display:flex;gap:10px;flex-wrap:wrap;}
+  .hero-lien{display:inline-flex;align-items:center;gap:6px;background:rgba(255,255,255,.16);border:1px solid #000;color:#fff;text-decoration:none;font-weight:600;font-size:.9rem;padding:7px 14px;border-radius:999px;}
+  .hero-lien:hover,.hero-lien:focus-visible{background:rgba(255,255,255,.32);}
+
+  .msg-error{color:var(--danger);font-size:.85rem;}
+  .msg-ok{color:var(--success-soft-ink);font-size:.85rem;}
+
+  /* Tuiles */
+  .stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(128px,1fr));gap:8px;margin-top:20px;}
+  .stat{background:var(--surface);border:1px solid var(--line);border-radius:8px;padding:9px 11px;box-shadow:var(--shadow-sm);border-left:3px solid var(--accent);}
+  .stat-clic{cursor:pointer;}
+  .stat-clic:hover,.stat-clic:focus-visible{border-color:var(--accent);box-shadow:0 0 0 2px var(--accent-soft);outline:none;}
+  .stat-alerte{background:var(--warm-soft);border-left-color:var(--warm);}
+  .stat-alerte .stat-value{color:#8a4b0a;}
+  .stat-alerte .stat-label{color:var(--warm-soft-ink);}
+  .stat-value{font-family:"Fraunces",serif;font-size:1.4rem;font-weight:600;font-variant-numeric:tabular-nums;color:var(--ink);}
+  .stat-label{color:var(--ink-soft);font-size:.68rem;margin-top:1px;line-height:1.25;}
+  .stat-info{cursor:help;font-size:.8rem;color:var(--accent);}
+
+  /* Onglets-boutons : bleu, orange pour Paramètres et Données */
+  .tabs{display:flex;flex-wrap:wrap;gap:10px;margin-top:26px;padding-bottom:16px;border-bottom:1px solid var(--line);}
+  .tab{border-radius:var(--radius-sm);border:1px solid transparent;padding:11px 18px;font-weight:700;font-size:1rem;white-space:nowrap;background:var(--accent);color:var(--accent-ink);box-shadow:var(--shadow-sm);}
+  .tab:hover{filter:brightness(1.06);}
+  .tab[data-tab="parametres"],.tab[data-tab="donnees"]{background:var(--warm);}
+  .tab[aria-selected="true"]{box-shadow:inset 0 0 0 3px rgba(0,0,0,.3);}
+
+  .panel{padding-top:20px;}
+  .toolbar{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:16px;}
+  .toolbar h2{font-size:1.25rem;}
+  .toolbar-meta{color:var(--ink-soft);font-size:.86rem;}
+  .toolbar-boutons{display:flex;gap:8px;align-items:center;flex-wrap:wrap;}
+
+  /* Boutons */
+  .btn{border-radius:var(--radius-sm);padding:9px 16px;border:1px solid var(--line);background:var(--surface);color:var(--ink);font-weight:600;font-size:.88rem;display:inline-flex;align-items:center;gap:6px;}
+  .btn:hover{border-color:var(--ink-faint);}
+  .btn:disabled{opacity:.5;cursor:not-allowed;}
+  .btn-primary{background:var(--accent);border-color:var(--accent);color:var(--accent-ink);}
+  .btn-primary:hover{filter:brightness(1.05);}
+  .btn-vert{background:var(--success);border-color:var(--success);color:#fff;}
+  .btn-vert:hover{filter:brightness(1.05);}
+  .btn-danger{background:var(--danger);border-color:var(--danger);color:#fff;}
+  .btn-danger:hover{filter:brightness(1.05);}
+  .btn-ghost{background:none;border-color:transparent;color:var(--ink-soft);padding:8px 10px;}
+  .btn-danger-ghost{background:none;border:1px solid transparent;border-radius:var(--radius-sm);color:var(--danger);padding:6px 8px;font-size:.82rem;font-weight:600;}
+  .btn-sm{padding:6px 12px;font-size:.82rem;}
+  .btn-badge{border-radius:999px;border-color:transparent;font-weight:700;}
+  .badge-imprimer{background:var(--accent-soft);color:var(--accent-soft-ink);}
+  .badge-imprimer:hover{background:var(--accent);color:var(--accent-ink);}
+  .badge-ajouter{background:var(--success-soft);color:var(--success-soft-ink);}
+  .badge-ajouter:hover{background:var(--success);color:#fff;}
+  .badge-supprimer{background:var(--danger-soft);color:var(--danger);}
+  .badge-supprimer:hover{background:var(--danger);color:#fff;}
+
+  /* Formulaires */
+  .form{background:var(--surface-2);border:1px solid var(--line);border-radius:var(--radius);padding:18px;margin-bottom:18px;}
+  .field-row{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:12px;}
+  .field{display:flex;flex-direction:column;gap:5px;margin-bottom:12px;}
+  .field label,.field .label{font-size:.82rem;font-weight:600;color:var(--ink-soft);}
+  .field input,.field select,.field textarea{background:var(--surface);border:1px solid var(--line);border-radius:var(--radius-sm);padding:9px 10px;}
+  .field textarea{resize:vertical;min-height:62px;}
+  .field.obligatoire label{color:var(--danger);}
+  .form-actions{display:flex;gap:10px;margin-top:6px;align-items:center;flex-wrap:wrap;}
+  .form-hint{color:var(--ink-faint);font-size:.8rem;}
+  .filtres{display:flex;gap:14px;flex-wrap:wrap;align-items:flex-end;}
+  .filtres .field{min-width:180px;}
+  .presents-box{display:flex;flex-wrap:wrap;gap:6px 14px;background:var(--surface);border:1px solid var(--line);border-radius:var(--radius-sm);padding:9px 10px;}
+  .presents-box label{display:flex;align-items:center;gap:6px;margin:0;font-weight:500;color:var(--ink);cursor:pointer;font-size:.9rem;}
+
+  /* Fenêtres (modales), déplaçables par leur barre de titre */
+  .modal-backdrop{position:fixed;inset:0;background:rgba(44,44,42,.55);display:flex;align-items:flex-start;justify-content:center;padding:5vh 16px;overflow-y:auto;z-index:100;}
+  .modal-box{background:var(--surface);border-radius:var(--radius);box-shadow:0 16px 48px rgba(0,0,0,.28);max-width:760px;width:100%;margin:auto;overflow:hidden;}
+  .modal-box.etroite{max-width:460px;}
+  .modal-box .form{margin:20px 24px 24px;}
+  .modal-box-head{display:flex;justify-content:space-between;align-items:center;background:var(--accent-deep);color:#fff;padding:16px 24px;cursor:move;user-select:none;-webkit-user-select:none;touch-action:none;}
+  .modal-box-head.vert{background:var(--success-soft-ink);}
+  .modal-box-head h3{margin:0;font-family:"Fraunces",Georgia,serif;font-size:1.3rem;}
+  .modal-close{background:rgba(255,255,255,.16);border:1px solid #000;font-size:1.05rem;line-height:1;color:#fff;cursor:pointer;padding:7px 11px;border-radius:999px;}
+  .modal-close:hover{background:rgba(255,255,255,.32);}
+  .modal-section{border-top:1px solid var(--line);margin-top:16px;padding-top:14px;}
+  .modal-section-titre{font-size:.78rem;font-weight:700;letter-spacing:.03em;color:var(--accent-deep);text-transform:uppercase;margin-bottom:8px;display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;}
+  .compteur-lignes{display:inline-flex;align-items:center;padding:4px 12px;border:1px solid #2c2c2a;border-radius:999px;font-size:.85rem;font-weight:600;background:var(--surface);white-space:nowrap;}
+  #confirm-detail{white-space:pre-wrap;color:var(--ink-soft);font-size:.9rem;}
+  #confirm-msg{font-weight:700;font-size:1rem;margin:0 0 8px;}
+
+  /* Cartes */
+  .card{background:var(--surface);border:1px solid var(--line);border-radius:var(--radius);padding:16px;box-shadow:var(--shadow-sm);display:flex;flex-direction:column;gap:10px;}
+  .fiche-nom{font-family:"Fraunces",serif;font-size:1.08rem;font-weight:600;}
+  .fiche-contact{color:var(--ink-soft);font-size:.84rem;}
+  .statut-tag{display:inline-flex;align-items:center;border-radius:999px;padding:4px 10px;font-size:.76rem;font-weight:600;white-space:nowrap;}
+  .statut-accent{background:var(--accent-soft);color:var(--accent-soft-ink);}
+  .statut-warm{background:var(--warm-soft);color:var(--warm-soft-ink);}
+  .statut-success{background:var(--success-soft);color:var(--success-soft-ink);}
+  .statut-danger{background:var(--danger-soft);color:var(--danger);}
+  .statut-neutre{background:var(--surface-2);color:var(--ink-soft);}
+  .badge-voir{display:inline-flex;align-items:center;gap:4px;background:var(--accent);color:var(--accent-ink);border:1px solid #000;border-radius:999px;padding:3px 11px;font-size:.74rem;font-weight:700;white-space:nowrap;cursor:pointer;flex-shrink:0;}
+  .badge-voir:hover,.badge-voir:focus-visible{background:var(--accent-deep);outline:none;}
+  .retard{color:var(--danger);font-weight:700;}
+  .lien{color:var(--accent-deep);font-weight:600;text-decoration:underline;cursor:pointer;background:none;border:none;padding:0;font-size:inherit;text-align:left;}
+  .historique-liste{margin:0;padding-left:0;list-style:none;font-size:.86rem;color:var(--ink-soft);}
+  .historique-liste li{display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:6px 0;border-bottom:1px dashed var(--line);}
+  .historique-liste li .objet{flex:1;color:var(--ink);min-width:160px;}
+
+  /* Tableaux */
+  .heures-table{width:100%;border-collapse:collapse;background:var(--surface);border:1px solid var(--line);border-radius:var(--radius);overflow:hidden;}
+  .heures-table th,.heures-table td{padding:10px 14px;text-align:left;border-bottom:1px solid var(--line);font-size:.9rem;vertical-align:top;}
+  .heures-table th{background:var(--surface-2);color:var(--ink-soft);font-size:.78rem;text-transform:uppercase;letter-spacing:.04em;}
+  .heures-table th.num,.heures-table td.num{font-variant-numeric:tabular-nums;text-align:right;}
+  .heures-table tr:last-child td{border-bottom:none;}
+  .heures-table tbody tr:nth-child(odd) td{background:var(--surface);}
+  .heures-table tbody tr:nth-child(even) td{background:var(--accent-soft);}
+  .th-tri{background:none;border:none;padding:0;margin:0;font:inherit;text-transform:inherit;letter-spacing:inherit;color:inherit;cursor:pointer;display:inline-flex;align-items:center;gap:4px;}
+  .th-tri:hover{color:var(--accent-deep);}
+  .th-tri.active{color:var(--accent-deep);font-weight:700;}
+  .th-tri .tri-arrow{font-size:.7em;}
+  .table-scroll{overflow-x:auto;}
+  .ligne-clic{cursor:pointer;}
+  .cellule-remarque{font-size:.8rem;color:var(--ink-soft);}
+
+  .empty-state{color:var(--ink-faint);font-size:.9rem;padding:30px 10px;text-align:center;border:1px dashed var(--line);border-radius:var(--radius);}
+  .footer{margin-top:44px;padding-top:16px;border-top:1px solid var(--line);color:var(--ink-faint);font-size:.8rem;}
+  .footer a{color:var(--accent-deep);}
+  [hidden]{display:none !important;}
+
+  /* Impression : #impression est construit en JS juste avant window.print() */
+  #impression{display:none;}
+  #impression .impression-entete{display:flex;justify-content:space-between;align-items:flex-start;}
+  #impression .impression-titre-app{font-family:"Fraunces",serif;font-weight:700;font-size:1.5rem;color:var(--accent-deep);}
+  #impression .impression-titre-app .impression-logo{margin-right:6px;font-family:initial;}
+  #impression .impression-soustitre{color:var(--ink-soft);font-size:.82rem;margin-top:2px;}
+  #impression .impression-date{font-size:.9rem;color:var(--ink-soft);white-space:nowrap;}
+  #impression .impression-trait{height:3px;background:var(--accent-deep);margin:10px 0 18px;border:none;}
+  #impression h2{margin:0 0 12px;font-size:1.25rem;font-weight:700;color:var(--accent-deep);}
+  #impression table{width:100%;border-collapse:collapse;font-size:.83rem;}
+  #impression thead th{background:#f4f2ee;color:var(--ink-faint);text-transform:uppercase;font-size:.68rem;letter-spacing:.03em;text-align:left;padding:7px 10px;border-bottom:2px solid #ddd;}
+  #impression tbody td{padding:7px 10px;border-bottom:1px solid #eee;text-align:left;vertical-align:top;}
+  #impression tbody td.impression-col-principale{font-weight:700;color:var(--ink);}
+  #impression .impression-alerte{color:var(--danger);font-weight:700;white-space:nowrap;}
+  #impression .impression-vide{color:var(--ink-faint);font-style:italic;font-size:.85rem;}
+  #impression .impression-texte{white-space:pre-wrap;font-size:.88rem;}
+  #impression .impression-pied{display:flex;justify-content:space-between;align-items:flex-end;margin-top:24px;padding-top:10px;border-top:1px solid #ddd;font-size:.78rem;color:var(--ink-soft);}
+  .impression-sous-titre{margin:22px 0 10px;font-size:1.05rem;font-weight:700;color:var(--accent-deep);padding-bottom:6px;border-bottom:2px solid var(--accent-deep);}
+  @media print{
+    body{background:#fff;}
+    body *{visibility:hidden;}
+    #impression,#impression *{visibility:visible;}
+    #impression{display:block;position:absolute;top:0;left:0;width:100%;padding:20px 24px;background:#fff;}
+  }
+
+  /* Contour noir fin sur tous les vrais boutons cliquables (comme dans
+     Bénévoles et Missions), aucun contour sur un bouton désactivé. */
+  .btn,.btn-danger-ghost{border-color:#000;}
+  .btn:disabled,.btn-danger-ghost:disabled,.badge-voir:disabled,.modal-close:disabled{border-color:transparent;}
+</style>
+</head>
+<body>
+
+<div class="hero-wrap">
+  <div class="hero-inner">
+    <h1 class="title">Réunions &amp; Actions DEMO <span id="hero-version"></span></h1>
+    <p class="subtitle">Préparez les réunions de votre association, gardez l'ordre du jour, les présents et le compte-rendu, et suivez jusqu'au bout les actions décidées.</p>
+    <div class="status-line"><span class="status-dot" id="status-dot"></span><span id="status-text"></span></div>
+    <div class="hero-liens"><a class="hero-lien" href="fiche-formation.html" target="_blank" rel="noopener">📘 Fiche de formation</a></div>
+  </div>
+</div>
+
+<div class="shell">
+  <div class="stats" id="stats"></div>
+
+  <div class="tabs" id="tabs-bar" role="tablist" aria-label="Sections">
+    <button class="tab" role="tab" data-tab="reunions" aria-selected="true" onclick="changerOnglet('reunions')">Réunions</button>
+    <button class="tab" role="tab" data-tab="actions" aria-selected="false" onclick="changerOnglet('actions')">Actions</button>
+    <button class="tab" role="tab" data-tab="parametres" aria-selected="false" onclick="changerOnglet('parametres')">Paramètres</button>
+    <button class="tab" role="tab" data-tab="donnees" aria-selected="false" onclick="changerOnglet('donnees')">Données</button>
+  </div>
+
+  <!-- ONGLET RÉUNIONS -->
+  <section class="panel" id="panel-reunions" role="tabpanel">
+    <div class="toolbar">
+      <div><h2>Réunions</h2><div class="toolbar-meta" id="reunions-count"></div></div>
+      <div class="toolbar-boutons">
+        <button type="button" class="btn btn-primary" onclick="ouvrirReunion(null)">+ Nouvelle réunion</button>
+      </div>
+    </div>
+    <div class="filtres">
+      <div class="field"><label for="search-reunions">Rechercher</label><input type="text" id="search-reunions" placeholder="Titre, lieu…" oninput="renderReunions()"></div>
+      <div class="field"><label for="filter-reunions-statut">Statut</label><select id="filter-reunions-statut" onchange="renderReunions()"><option value="">Tous statuts</option></select></div>
+      <button type="button" class="btn btn-ghost btn-sm" style="align-self:flex-end;margin-bottom:14px;" id="reset-reunions" onclick="resetFiltresReunions();renderReunions()">Supprimer tous les filtres</button>
+    </div>
+    <div id="list-reunions"></div>
+  </section>
+
+  <!-- ONGLET ACTIONS -->
+  <section class="panel" id="panel-actions" role="tabpanel" hidden>
+    <div class="toolbar">
+      <div><h2>Actions</h2><div class="toolbar-meta" id="actions-count"></div></div>
+      <div class="toolbar-boutons">
+        <button type="button" class="btn btn-badge badge-imprimer" onclick="imprimerActions()">🖨️ Imprimer la liste affichée</button>
+        <button type="button" class="btn btn-vert" onclick="ouvrirAction(null)">+ Nouvelle action</button>
+      </div>
+    </div>
+    <div class="filtres">
+      <div class="field"><label for="search-actions">Rechercher</label><input type="text" id="search-actions" placeholder="Objet, responsable…" oninput="renderActions()"></div>
+      <div class="field"><label for="filter-actions-statut">Statut</label><select id="filter-actions-statut" onchange="renderActions()"></select></div>
+      <div class="field"><label for="filter-actions-reunion">Réunion</label><select id="filter-actions-reunion" onchange="filtreReunionActions=null;renderActions()" style="max-width:300px"></select></div>
+      <button type="button" class="btn btn-ghost btn-sm" style="align-self:flex-end;margin-bottom:14px;" id="reset-actions" onclick="resetFiltresActions();renderActions()">Supprimer tous les filtres</button>
+    </div>
+    <div id="list-actions"></div>
+  </section>
+
+  <!-- ONGLET PARAMÈTRES -->
+  <section class="panel" id="panel-parametres" role="tabpanel" hidden>
+    <div class="toolbar"><div><h2>Paramètres</h2><div class="toolbar-meta">Nom de l'association et listes proposées dans les fiches</div></div></div>
+    <div class="form" style="max-width:900px">
+      <div class="field"><label for="p-asso">Nom de l'association</label><input id="p-asso"></div>
+      <div class="form-hint" style="margin-bottom:10px">Listes : une valeur par ligne.</div>
+      <div class="field-row">
+        <div class="field"><label for="p-types">Types de réunion</label><textarea id="p-types" style="min-height:170px"></textarea></div>
+        <div class="field"><label for="p-presents">Participants habituels</label><textarea id="p-presents" style="min-height:170px"></textarea></div>
+        <div class="field"><label for="p-responsables">Responsables d'actions</label><textarea id="p-responsables" style="min-height:170px"></textarea></div>
+      </div>
+      <div class="form-actions">
+        <button type="button" class="btn btn-primary" onclick="saveParams()">Enregistrer les paramètres</button>
+        <span id="params-msg" class="msg-ok"></span>
+      </div>
+    </div>
+  </section>
+
+  <!-- ONGLET DONNÉES -->
+  <section class="panel" id="panel-donnees" role="tabpanel" hidden>
+    <div class="toolbar"><div><h2>Données</h2><div class="toolbar-meta">Sauvegarder, transmettre ou restaurer les données de ce navigateur</div></div></div>
+    <div class="card" style="max-width:560px">
+      <div class="fiche-nom">Exporter</div>
+      <div class="fiche-contact">Télécharge un fichier horodaté contenant toutes les données (réunions, actions, paramètres). À faire régulièrement, et avant toute suppression importante. Ce fichier peut être envoyé à un autre membre du bureau, qui l'importera dans son navigateur.</div>
+      <div class="form-actions"><button type="button" class="btn btn-primary" onclick="exporterDonnees()">Exporter horodaté (JSON)</button></div>
+    </div>
+    <div class="card" style="max-width:560px;margin-top:14px">
+      <div class="fiche-nom">Importer</div>
+      <div class="fiche-contact"><strong>Remplace toutes les données actuelles</strong> par celles d'un fichier JSON exporté avec le bouton ci-dessus.</div>
+      <div class="form-actions">
+        <input type="file" id="import-file" accept="application/json,.json" hidden onchange="importerDonnees(event)">
+        <button type="button" class="btn" onclick="document.getElementById('import-file').click()">Importer des données (JSON)</button>
+      </div>
+    </div>
+    <div class="card" style="max-width:560px;margin-top:14px">
+      <div class="fiche-nom">Réinitialiser</div>
+      <div class="fiche-contact">Supprime définitivement les réunions, actions et paramètres de ce navigateur, ou remet toute la démonstration d'origine. Pensez à exporter avant.</div>
+      <div class="form-actions">
+        <button type="button" class="btn-danger-ghost" onclick="demanderViderDonnees()">Vider toutes les données</button>
+        <button type="button" class="btn btn-ghost btn-sm" onclick="demanderRechargerDemo()">Recharger la démonstration</button>
+      </div>
+    </div>
+  </section>
+
+  <div class="footer" id="footer"></div>
+</div>
+
+<!-- FENÊTRE RÉUNION -->
+<div class="modal-backdrop" id="modal-reunion" hidden>
+  <div class="modal-box">
+    <div class="modal-box-head">
+      <h3 id="modal-reunion-title">Réunion</h3>
+      <button type="button" class="modal-close" onclick="fermerModal('modal-reunion')" aria-label="Fermer">✕</button>
+    </div>
+    <div class="form">
+      <div class="field-row">
+        <div class="field obligatoire" style="grid-column:span 2"><label for="r-titre">Titre *</label><input id="r-titre"></div>
+        <div class="field"><label for="r-type">Type</label><select id="r-type"></select></div>
+      </div>
+      <div class="field-row">
+        <div class="field obligatoire"><label for="r-date">Date *</label><input type="date" id="r-date"></div>
+        <div class="field"><label for="r-heure">Heure</label><input type="time" id="r-heure"></div>
+        <div class="field"><label for="r-lieu">Lieu</label><input id="r-lieu" placeholder="Salle, visio…"></div>
+      </div>
+      <div class="field">
+        <span class="label">Présents</span>
+        <div class="presents-box" id="r-presents"></div>
+        <div class="form-hint">La liste se règle dans l'onglet Paramètres → Participants habituels.</div>
+      </div>
+      <div class="field"><label for="r-odj">Ordre du jour</label><textarea id="r-odj" style="min-height:130px"></textarea></div>
+      <div class="field"><label for="r-cr">Compte-rendu</label><textarea id="r-cr" placeholder="Décisions prises…" style="min-height:110px"></textarea></div>
+      <div class="field-row">
+        <div class="field"><label for="r-statut">Statut</label><select id="r-statut" onchange="majStatutReunion()"></select></div>
+        <div class="field" id="r-bloc-classement" hidden><label for="r-date-classement">Classée le</label><input type="date" id="r-date-classement"></div>
+      </div>
+      <div class="modal-section" id="r-actions-section">
+        <div class="modal-section-titre"><span>Actions liées</span><span class="compteur-lignes" id="r-actions-compteur"></span></div>
+        <div id="r-actions-liees"></div>
+        <div class="form-actions"><button type="button" class="btn btn-badge badge-ajouter btn-sm" onclick="ajouterActionDepuisReunion()">+ Ajouter une action</button></div>
+      </div>
+      <div class="form-actions" style="margin-top:18px">
+        <button type="button" class="btn btn-primary" onclick="saveReunion()">Enregistrer</button>
+        <button type="button" class="btn btn-ghost" onclick="fermerModal('modal-reunion')">Fermer</button>
+        <button type="button" class="btn btn-badge badge-imprimer btn-sm" id="btn-imprimer-reunion" onclick="imprimerReunion(editingReunionId)">🖨️ Imprimer</button>
+        <button type="button" class="btn-danger-ghost" id="btn-suppr-reunion" style="margin-left:auto" onclick="supprimerReunion(editingReunionId)">Supprimer</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- FENÊTRE ACTION -->
+<div class="modal-backdrop" id="modal-action" hidden>
+  <div class="modal-box">
+    <div class="modal-box-head vert">
+      <h3 id="modal-action-title">Action</h3>
+      <button type="button" class="modal-close" onclick="fermerModal('modal-action')" aria-label="Fermer">✕</button>
+    </div>
+    <div class="form">
+      <div class="field obligatoire"><label for="a-objet">Objet de l'action *</label><textarea id="a-objet" style="min-height:52px"></textarea></div>
+      <div class="field-row">
+        <div class="field"><label for="a-responsable">Responsable</label><input id="a-responsable" list="dl-responsables" placeholder="Choisir ou saisir…"></div>
+        <div class="field"><label for="a-priorite">Priorité</label>
+          <select id="a-priorite"><option value="">— Choisir —</option><option>Normale</option><option>Haute</option><option>Urgente</option><option>Basse</option></select></div>
+        <div class="field"><label for="a-date-enregistrement">Date d'enregistrement</label><input type="date" id="a-date-enregistrement"></div>
+        <div class="field obligatoire"><label for="a-echeance">Échéance *</label><input type="date" id="a-echeance"></div>
+      </div>
+      <div class="field-row">
+        <div class="field" style="grid-column:span 2"><label for="a-reunion">Réunion liée</label><select id="a-reunion"></select></div>
+        <div class="field"><label for="a-statut">Statut</label><select id="a-statut" onchange="majDateRealisee()"></select></div>
+        <div class="field" id="a-date-realisee-group" hidden><label for="a-date-realisee">Date terminée</label><input type="date" id="a-date-realisee"></div>
+      </div>
+      <div class="field"><label for="a-notes">Commentaires</label><textarea id="a-notes"></textarea></div>
+      <div class="form-actions">
+        <button type="button" class="btn btn-vert" onclick="saveAction()">Enregistrer</button>
+        <button type="button" class="btn btn-ghost" onclick="fermerModal('modal-action')">Fermer</button>
+        <button type="button" class="btn-danger-ghost" id="btn-suppr-action" style="margin-left:auto" onclick="supprimerAction(editingActionId)">Supprimer</button>
+      </div>
+    </div>
+  </div>
+</div>
+<datalist id="dl-responsables"></datalist>
+
+<!-- FENÊTRE CONFIRMATION / MESSAGE -->
+<div class="modal-backdrop" id="modal-confirm" style="z-index:200" hidden>
+  <div class="modal-box etroite">
+    <div class="modal-box-head"><h3 id="confirm-titre">Information</h3></div>
+    <div class="form">
+      <p id="confirm-msg"></p>
+      <p id="confirm-detail"></p>
+      <div class="form-actions" style="justify-content:flex-end">
+        <button type="button" class="btn btn-ghost" id="confirm-cancel-btn" onclick="fermerModal('modal-confirm')">Annuler</button>
+        <button type="button" class="btn btn-primary" id="confirm-ok-btn" onclick="doConfirm()">OK</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div id="impression"></div>
+
+<script>
+'use strict';
+
+// =====================================================
+// DONNÉES
+// =====================================================
+const VERSION_APPLI = '1.2';
+// Clé propre à la démo : elle ne partage jamais ses données avec une
+// version réelle ouverte dans le même navigateur.
+const STORAGE_KEY = 'jlapplis-reunions-actions-demo';
+const ACTION_STATUTS_CLOS = ['Terminée', 'Annulée'];
+const DB_DEFAUT = {
+  reunions: [],
+  actions:  [],
+  params:   { asso: '' },
+  listes: {
+    typesReunion:    ['Bureau', 'Conseil d\'administration', 'Assemblée générale', 'Réunion de travail'],
+    presents:        [],
+    responsables:    [],
+    statutsActions:  ['En cours', 'Terminée', 'Annulée'],
+    statutsReunions: ['Planifiée', 'Tenue', 'Classée', 'Annulée']
+  },
+  nextId: { r: 1, a: 1 },
+  meta: { modifie: false }
+};
+
+let DB = {};
+let stockageOk = true;
+let ongletCourant = 'reunions';
+let editingReunionId = null;
+let editingActionId = null;
+let filtreReunionActions = null;
+let confirmCallback = null;
+let retourReunionId = null;
+let reuTri = 'date', reuSens = 'desc';   // sens : 'asc' (croissant) ou 'desc' (décroissant)
+let actTri = 'echeance', actSens = 'asc';
+
+function copie(o) { return JSON.parse(JSON.stringify(o)); }
+
+function completerDB() {
+  for (const k of Object.keys(DB_DEFAUT)) {
+    if (DB[k] === undefined || DB[k] === null) DB[k] = copie(DB_DEFAUT[k]);
+  }
+  for (const k of Object.keys(DB_DEFAUT.listes)) {
+    if (!Array.isArray(DB.listes[k])) DB.listes[k] = copie(DB_DEFAUT.listes[k]);
+  }
+  // Les numéros suivants ne doivent jamais redonner un numéro déjà pris
+  const maxR = DB.reunions.reduce(function(m, x) { return Math.max(m, x.id || 0); }, 0);
+  const maxA = DB.actions.reduce(function(m, x) { return Math.max(m, x.id || 0); }, 0);
+  DB.nextId = { r: Math.max((DB.nextId && DB.nextId.r) || 1, maxR + 1),
+                a: Math.max((DB.nextId && DB.nextId.a) || 1, maxA + 1) };
+}
+
+// Données fictives de la démonstration. Les dates sont calculées à partir
+// d'aujourd'hui, pour qu'il y ait toujours des réunions à venir et des
+// actions en retard.
+function donneesDemo() {
+  function j(n) {
+    const d = new Date(); d.setDate(d.getDate() + n);
+    const p = function(x) { return String(x).padStart(2, '0'); };
+    return d.getFullYear() + '-' + p(d.getMonth() + 1) + '-' + p(d.getDate());
+  }
+  const db = copie(DB_DEFAUT);
+  db.params.asso = 'Les Amis du Parc (association fictive)';
+  db.listes.presents = ['Marie Dupont', 'Paul Bernard', 'Sophie Laurent', 'Karim Benali', 'Julie Moreau', 'Henri Petit'];
+  db.listes.responsables = ['Marie Dupont', 'Paul Bernard', 'Sophie Laurent', 'Karim Benali', 'Julie Moreau'];
+  db.reunions = [
+    { id: 1, titre: 'Bureau de rentrée', type: 'Bureau', date: j(-62), heure: '18:30', lieu: 'Local de l\'association',
+      presents: ['Marie Dupont', 'Paul Bernard', 'Sophie Laurent'], statut: 'Classée', dateClassement: j(-20),
+      odj: '1. Bilan de l\'été\n2. Calendrier de l\'année\n3. Questions diverses',
+      cr: 'Calendrier validé. Le forum des associations est confié à Sophie.' },
+    { id: 2, titre: 'Conseil d\'administration d\'automne', type: 'Conseil d\'administration', date: j(-26), heure: '19:00', lieu: 'Salle municipale B',
+      presents: ['Marie Dupont', 'Paul Bernard', 'Sophie Laurent', 'Karim Benali', 'Julie Moreau'], statut: 'Tenue', dateClassement: '',
+      odj: '1. Point financier\n2. Fête du parc\n3. Renouvellement du matériel',
+      cr: 'Budget de la fête voté. Demande de subvention à préparer. Devis de tables pliantes à obtenir.' },
+    { id: 3, titre: 'Préparation de la fête du parc', type: 'Réunion de travail', date: j(-8), heure: '18:00', lieu: 'Visio',
+      presents: ['Sophie Laurent', 'Karim Benali', 'Julie Moreau'], statut: 'Tenue', dateClassement: '',
+      odj: '1. Programme\n2. Bénévoles\n3. Communication',
+      cr: 'Programme arrêté. Affiches à faire imprimer. Appel aux bénévoles à envoyer.' },
+    { id: 4, titre: 'Bureau mensuel', type: 'Bureau', date: j(6), heure: '18:30', lieu: 'Local de l\'association',
+      presents: [], statut: 'Planifiée', dateClassement: '',
+      odj: '1. Suivi des actions\n2. Préparation de l\'assemblée générale', cr: '' },
+    { id: 5, titre: 'Assemblée générale annuelle', type: 'Assemblée générale', date: j(24), heure: '14:00', lieu: 'Salle des fêtes',
+      presents: [], statut: 'Planifiée', dateClassement: '',
+      odj: '1. Rapport moral\n2. Rapport financier\n3. Élection du conseil d\'administration\n4. Questions diverses', cr: '' }
+  ];
+  db.actions = [
+    { id: 1, objet: 'Réserver un stand au forum des associations', responsable: 'Sophie Laurent', priorite: 'Normale',
+      dateEnregistrement: j(-62), echeance: j(-45), statut: 'Terminée', dateRealisee: j(-48), reunionId: 1, notes: '' },
+    { id: 2, objet: 'Mettre à jour le calendrier sur le site', responsable: 'Paul Bernard', priorite: 'Basse',
+      dateEnregistrement: j(-62), echeance: j(-40), statut: 'Annulée', dateRealisee: '', reunionId: 1, notes: 'Fait directement par la mairie.' },
+    { id: 3, objet: 'Préparer le dossier de demande de subvention', responsable: 'Paul Bernard', priorite: 'Haute',
+      dateEnregistrement: j(-26), echeance: j(-5), statut: 'En cours', dateRealisee: '', reunionId: 2, notes: 'Pièces à réunir : budget, statuts, rapport d\'activité.' },
+    { id: 4, objet: 'Obtenir trois devis de tables pliantes', responsable: 'Karim Benali', priorite: 'Normale',
+      dateEnregistrement: j(-26), echeance: j(-2), statut: 'En cours', dateRealisee: '', reunionId: 2, notes: '' },
+    { id: 5, objet: 'Envoyer le compte-rendu du CA aux membres', responsable: 'Sophie Laurent', priorite: 'Normale',
+      dateEnregistrement: j(-26), echeance: j(-19), statut: 'Terminée', dateRealisee: j(-21), reunionId: 2, notes: '' },
+    { id: 6, objet: 'Faire imprimer les affiches de la fête', responsable: 'Julie Moreau', priorite: 'Urgente',
+      dateEnregistrement: j(-8), echeance: j(4), statut: 'En cours', dateRealisee: '', reunionId: 3, notes: '50 affiches A3.' },
+    { id: 7, objet: 'Envoyer l\'appel aux bénévoles', responsable: 'Karim Benali', priorite: 'Haute',
+      dateEnregistrement: j(-8), echeance: j(2), statut: 'En cours', dateRealisee: '', reunionId: 3, notes: '' },
+    { id: 8, objet: 'Préparer la convocation à l\'assemblée générale', responsable: 'Marie Dupont', priorite: 'Haute',
+      dateEnregistrement: j(-3), echeance: j(9), statut: 'En cours', dateRealisee: '', reunionId: null, notes: 'À envoyer au moins 15 jours avant l\'AG.' }
+  ];
+  db.nextId = { r: 6, a: 9 };
+  db.meta = { modifie: false };
+  return db;
+}
+
+function chargerDB() {
+  let raw = null;
+  try {
+    raw = localStorage.getItem(STORAGE_KEY);
+  } catch (e) {
+    stockageOk = false;
+  }
+  try {
+    DB = raw ? JSON.parse(raw) : donneesDemo();
+  } catch (e) {
+    DB = donneesDemo();
+  }
+  completerDB();
+}
+
+// modif=false : enregistrement qui ne change pas le contenu (après un export).
+function sauverDB(modif) {
+  if (modif !== false) DB.meta.modifie = true;
+  try {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(DB));
+    stockageOk = true;
+  } catch (e) {
+    stockageOk = false;
+    message('Enregistrement impossible dans le navigateur.', 'Exportez tout de suite une sauvegarde (onglet Données). Détail : ' + e.message);
+  }
+}
+
+function nextId(t) { const id = DB.nextId[t]; DB.nextId[t] = id + 1; return id; }
+
+// Rappel d'export à la fermeture si des données ont changé depuis le dernier export.
+window.addEventListener('beforeunload', function(e) {
+  if (DB.meta && DB.meta.modifie) { e.preventDefault(); e.returnValue = ''; }
+});
+
+// =====================================================
+// OUTILS
+// =====================================================
+function today() {
+  const d = new Date(), p = function(n) { return String(n).padStart(2, '0'); };
+  return d.getFullYear() + '-' + p(d.getMonth() + 1) + '-' + p(d.getDate());
+}
+function fmtDate(s) {
+  if (!s) return '—';
+  const m = String(s).match(/^(\d{4})-(\d{2})-(\d{2})/);
+  return m ? m[3] + '/' + m[2] + '/' + m[1] : esc(s);
+}
+function fmtMaintenant() {
+  const d = new Date(), p = function(n) { return String(n).padStart(2, '0'); };
+  return fmtDate(today()) + ' à ' + p(d.getHours()) + 'h' + p(d.getMinutes());
+}
+function esc(s) {
+  return String(s == null ? '' : s).replace(/[&<>"']/g, function(c) {
+    return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
+  });
+}
+function cmpTexte(a, b) { return String(a || '').localeCompare(String(b || ''), 'fr', { sensitivity: 'base' }); }
+function nomAsso() { return DB.params.asso || 'Association'; }
+function actionEstClose(statut) { return ACTION_STATUTS_CLOS.indexOf(statut) >= 0; }
+function isRetard(echeance, statut) {
+  if (!echeance || actionEstClose(statut)) return false;
+  return String(echeance) < today();
+}
+function badgeStatut(statut) {
+  const map = { 'En cours': 'statut-accent', 'Terminée': 'statut-success', 'Planifiée': 'statut-warm',
+                'Tenue': 'statut-success', 'Classée': 'statut-neutre', 'Annulée': 'statut-neutre' };
+  return statut ? '<span class="statut-tag ' + (map[statut] || 'statut-neutre') + '">' + esc(statut) + '</span>' : '—';
+}
+function remplirSelect(id, valeurs, vide, valeur) {
+  const s = document.getElementById(id);
+  s.innerHTML = (vide !== null ? '<option value="">' + esc(vide) + '</option>' : '')
+    + valeurs.map(function(v) { return '<option value="' + esc(v) + '">' + esc(v) + '</option>'; }).join('');
+  if (valeur !== undefined) {
+    if (valeur && valeurs.indexOf(valeur) < 0) {   // valeur ancienne absente de la liste : on la garde
+      s.insertAdjacentHTML('beforeend', '<option value="' + esc(valeur) + '">' + esc(valeur) + '</option>');
+    }
+    s.value = valeur || '';
+  }
+}
+function trouverReunion(id) { return DB.reunions.find(function(x) { return x.id == id; }); }
+function trouverAction(id) { return DB.actions.find(function(x) { return x.id == id; }); }
+// Titre de colonne cliquable : 1er clic = trie sur cette colonne,
+// clic suivant sur la même colonne = inverse l'ordre.
+function thTri(label, cle, triActuel, sens, fonction) {
+  const actif = triActuel === cle;
+  return '<th><button type="button" class="th-tri' + (actif ? ' active' : '') + '" onclick="' + fonction + '(\'' + cle + '\')"'
+    + ' title="' + (actif ? 'Cliquer pour inverser l\'ordre' : 'Trier sur cette colonne') + '">'
+    + label + (actif ? ' <span class="tri-arrow">' + (sens === 'asc' ? '▲' : '▼') + '</span>' : '') + '</button></th>';
+}
+function sensSuivant(triActuel, sensActuel, cle) {
+  return triActuel === cle ? (sensActuel === 'asc' ? 'desc' : 'asc') : 'asc';
+}
+
+// =====================================================
+// FENÊTRES
+// =====================================================
+function ouvrirModal(id) {
+  const fond = document.getElementById(id);
+  const boite = fond.querySelector('.modal-box');
+  if (boite) boite.style.transform = '';   // une fenêtre rouverte revient au centre
+  fond.hidden = false;
+}
+function fermerModal(id) {
+  document.getElementById(id).hidden = true;
+  if (id === 'modal-action' && retourReunionId) {   // retour à la réunion d'origine
+    const r = retourReunionId; retourReunionId = null;
+    ouvrirReunion(r);
+  }
+}
+function message(msg, detail) {
+  document.getElementById('confirm-titre').textContent = 'Information';
+  document.getElementById('confirm-msg').textContent = msg;
+  document.getElementById('confirm-detail').textContent = detail || '';
+  document.getElementById('confirm-ok-btn').textContent = 'OK';
+  document.getElementById('confirm-ok-btn').className = 'btn btn-primary';
+  document.getElementById('confirm-cancel-btn').hidden = true;
+  confirmCallback = null;
+  ouvrirModal('modal-confirm');
+}
+function confirmer(msg, detail, libelle, cb, danger) {
+  document.getElementById('confirm-titre').textContent = 'Confirmation';
+  document.getElementById('confirm-msg').textContent = msg;
+  document.getElementById('confirm-detail').textContent = detail || '';
+  document.getElementById('confirm-ok-btn').textContent = libelle;
+  document.getElementById('confirm-ok-btn').className = danger ? 'btn btn-danger' : 'btn btn-primary';
+  document.getElementById('confirm-cancel-btn').hidden = false;
+  confirmCallback = cb;
+  ouvrirModal('modal-confirm');
+}
+function doConfirm() {
+  fermerModal('modal-confirm');
+  const cb = confirmCallback; confirmCallback = null;
+  if (typeof cb === 'function') cb();
+}
+
+// Fenêtres déplaçables par leur barre de titre (comme Bénévoles et Missions).
+document.addEventListener('pointerdown', function(e) {
+  if (e.button !== 0) return;
+  const tete = e.target.closest && e.target.closest('.modal-box-head');
+  if (!tete || e.target.closest('button, a, input, select, textarea, label')) return;
+  const boite = tete.closest('.modal-box');
+  if (!boite) return;
+  const m = (boite.style.transform || '').match(/translate\((-?[\d.]+)px,\s*(-?[\d.]+)px\)/);
+  const depart = m ? { x: parseFloat(m[1]), y: parseFloat(m[2]) } : { x: 0, y: 0 };
+  const rect = boite.getBoundingClientRect();
+  const x0 = e.clientX, y0 = e.clientY;
+  e.preventDefault();
+  function bouger(ev) {
+    let dx = ev.clientX - x0, dy = ev.clientY - y0;
+    dx = Math.max(-rect.left - rect.width + 80, Math.min(window.innerWidth - rect.left - 80, dx));
+    dy = Math.max(-rect.top, Math.min(window.innerHeight - rect.top - 40, dy));
+    boite.style.transform = 'translate(' + (depart.x + dx) + 'px,' + (depart.y + dy) + 'px)';
+  }
+  function lacher() {
+    document.removeEventListener('pointermove', bouger);
+    document.removeEventListener('pointerup', lacher);
+    document.removeEventListener('pointercancel', lacher);
+  }
+  document.addEventListener('pointermove', bouger);
+  document.addEventListener('pointerup', lacher);
+  document.addEventListener('pointercancel', lacher);
+});
+
+// =====================================================
+// BANDEAU, TUILES, ONGLETS
+// =====================================================
+function renderHero() {
+  document.getElementById('hero-version').textContent = VERSION_APPLI;
+  document.getElementById('status-dot').className = 'status-dot' + (stockageOk ? ' ok' : '');
+  document.getElementById('status-text').textContent = stockageOk
+    ? 'Démonstration — données fictives, enregistrées uniquement dans ce navigateur.'
+    : 'Stockage du navigateur indisponible : les modifications ne seront pas conservées.';
+  document.getElementById('footer').innerHTML = esc(nomAsso()) + ' — Réunions &amp; Actions DEMO ' + VERSION_APPLI
+    + '. JLApplis, licence GPL v3. Vos données restent dans ce navigateur : rien n\'est envoyé sur Internet. Pensez à exporter une sauvegarde (onglet Données). '
+    + '<a href="https://www.jlapplis.fr" target="_blank" rel="noopener">www.jlapplis.fr</a>';
+  document.title = 'Réunions & Actions DEMO — ' + nomAsso();
+}
+
+function renderStats() {
+  const retards = DB.actions.filter(function(a) { return isRetard(a.echeance, a.statut); }).length;
+  const planif = DB.reunions.filter(function(r) { return r.statut === 'Planifiée'; }).length;
+  const tenues = DB.reunions.filter(function(r) { return r.statut === 'Tenue' || r.statut === 'Classée'; }).length;
+  const ouvertes = DB.actions.filter(function(a) { return !actionEstClose(a.statut); }).length;
+  const terminees = DB.actions.filter(function(a) { return a.statut === 'Terminée'; }).length;
+  const tuiles = [];
+  if (retards > 0) {
+    tuiles.push(stat(retards, 'Action' + (retards > 1 ? 's' : '') + ' en retard', true, 'retard',
+      'Actions non soldées dont l\'échéance est dépassée.'));
+  }
+  tuiles.push(
+    stat(planif, 'Réunion' + (planif > 1 ? 's' : '') + ' planifiée' + (planif > 1 ? 's' : ''), false, 'planif'),
+    stat(tenues + ' / ' + DB.reunions.length, 'Réunions tenues', false, 'reunions', 'Réunions au statut Tenue ou Classée, sur le nombre total de réunions.'),
+    stat(ouvertes, 'Action' + (ouvertes > 1 ? 's' : '') + ' non soldée' + (ouvertes > 1 ? 's' : ''), false, 'ouvertes', 'Actions ni terminées ni annulées.'),
+    stat(terminees + ' / ' + DB.actions.length, 'Actions terminées', false, 'terminees')
+  );
+  document.getElementById('stats').innerHTML = tuiles.join('');
+
+  function stat(v, l, alerte, cle, info) {
+    return '<div class="stat stat-clic' + (alerte ? ' stat-alerte' : '') + '" onclick="ouvrirStat(\'' + cle + '\')" '
+      + 'onkeydown="if(event.key===\'Enter\'||event.key===\' \'){event.preventDefault();ouvrirStat(\'' + cle + '\');}" tabindex="0" role="button"'
+      + (info ? ' title="' + esc(info) + '"' : '')
+      + '><div class="stat-value">' + esc(v) + '</div><div class="stat-label">' + esc(l)
+      + (info ? ' <span class="stat-info" aria-label="' + esc(info) + '">ⓘ</span>' : '') + '</div></div>';
+  }
+}
+function ouvrirStat(cle) {
+  if (cle === 'planif' || cle === 'reunions') {
+    resetFiltresReunions();
+    if (cle === 'planif') { renderReunions(); document.getElementById('filter-reunions-statut').value = 'Planifiée'; }
+    changerOnglet('reunions');
+  } else {
+    resetFiltresActions();
+    renderActions();
+    document.getElementById('filter-actions-statut').value =
+      cle === 'retard' ? '__retard__' : cle === 'ouvertes' ? '__ouvertes__' : 'Terminée';
+    changerOnglet('actions');
+  }
+}
+
+function changerOnglet(nom) {
+  ongletCourant = nom;
+  document.querySelectorAll('.tab').forEach(function(b) {
+    b.setAttribute('aria-selected', b.getAttribute('data-tab') === nom ? 'true' : 'false');
+  });
+  ['reunions', 'actions', 'parametres', 'donnees'].forEach(function(t) {
+    document.getElementById('panel-' + t).hidden = (t !== nom);
+  });
+  if (nom === 'parametres') remplirParams();
+  renderTout();
+}
+function renderTout() {
+  renderHero(); renderStats(); renderReunions(); renderActions();
+}
+
+// =====================================================
+// RÉUNIONS — liste
+// =====================================================
+function resetFiltresReunions() {
+  document.getElementById('search-reunions').value = '';
+  document.getElementById('filter-reunions-statut').value = '';
+}
+function trierReunions(cle) { reuSens = sensSuivant(reuTri, reuSens, cle); reuTri = cle; renderReunions(); }
+function renderReunions() {
+  const vStat = document.getElementById('filter-reunions-statut').value;
+  remplirSelect('filter-reunions-statut', DB.listes.statutsReunions, 'Tous statuts', vStat);
+  const search = document.getElementById('search-reunions').value.trim().toLowerCase();
+  document.getElementById('reset-reunions').disabled = !(vStat || search);
+  const items = DB.reunions.filter(function(r) {
+    if (vStat && r.statut !== vStat) return false;
+    if (search && ((r.titre || '') + ' ' + (r.lieu || '')).toLowerCase().indexOf(search) < 0) return false;
+    return true;
+  }).sort(function(a, b) {
+    let c = 0;
+    if (reuTri === 'id') c = a.id - b.id;
+    else if (reuTri === 'titre') c = cmpTexte(a.titre, b.titre);
+    else if (reuTri === 'type') c = cmpTexte(a.type, b.type);
+    else if (reuTri === 'statut') c = cmpTexte(a.statut, b.statut);
+    else c = (a.date || '').localeCompare(b.date || '');   // date
+    if (reuSens === 'desc') c = -c;
+    return c || (b.date || '').localeCompare(a.date || '') || b.id - a.id;
+  });
+  document.getElementById('reunions-count').textContent = items.length + ' réunion' + (items.length > 1 ? 's' : '')
+    + (items.length !== DB.reunions.length ? ' sur ' + DB.reunions.length : '');
+  document.getElementById('list-reunions').innerHTML = items.length
+    ? tableReunions(items)
+    : '<div class="empty-state">' + (DB.reunions.length ? 'Aucune réunion ne correspond.' : 'Aucune réunion enregistrée pour l\'instant.') + '</div>';
+}
+function tableReunions(items) {
+  return '<div class="table-scroll"><table class="heures-table"><thead><tr>'
+    + thTri('N°', 'id', reuTri, reuSens, 'trierReunions') + thTri('Date', 'date', reuTri, reuSens, 'trierReunions')
+    + thTri('Titre', 'titre', reuTri, reuSens, 'trierReunions') + thTri('Type', 'type', reuTri, reuSens, 'trierReunions')
+    + thTri('Statut', 'statut', reuTri, reuSens, 'trierReunions') + '<th>Présents</th><th>Actions soldées</th>'
+    + '</tr></thead><tbody>'
+    + items.map(function(r) {
+      const acts = DB.actions.filter(function(a) { return a.reunionId == r.id; });
+      const closes = acts.filter(function(a) { return actionEstClose(a.statut); }).length;
+      const enRetard = acts.filter(function(a) { return isRetard(a.echeance, a.statut); }).length;
+      return '<tr class="ligne-clic" onclick="ouvrirReunion(' + r.id + ')">'
+        + '<td class="cellule-remarque">' + r.id + '</td>'
+        + '<td><strong>' + fmtDate(r.date) + '</strong>' + (r.heure ? '<br><span class="cellule-remarque">' + esc(r.heure).replace(':', 'h') + '</span>' : '') + '</td>'
+        + '<td><strong>' + esc(r.titre) + '</strong>' + (r.lieu ? '<br><span class="cellule-remarque">' + esc(r.lieu) + '</span>' : '') + '</td>'
+        + '<td>' + esc(r.type || '—') + '</td>'
+        + '<td>' + badgeStatut(r.statut) + '</td>'
+        + '<td>' + ((r.presents || []).length ? r.presents.length : '—') + '</td>'
+        + '<td>' + (acts.length
+            ? '<button type="button" class="badge-voir" onclick="event.stopPropagation();voirActionsReunion(' + r.id + ')">' + closes + ' / ' + acts.length + ' ↗</button>'
+              + (enRetard ? ' <span class="retard">⚠️ ' + enRetard + ' en retard</span>' : '')
+            : '<span class="cellule-remarque">—</span>') + '</td>'
+        + '</tr>';
+    }).join('') + '</tbody></table></div>';
+}
+function voirActionsReunion(id) {
+  resetFiltresActions();
+  filtreReunionActions = id;
+  changerOnglet('actions');
+}
+
+// =====================================================
+// RÉUNIONS — fiche
+// =====================================================
+function ouvrirReunion(id) {
+  editingReunionId = id;
+  const r = id ? trouverReunion(id) : null;
+  document.getElementById('modal-reunion-title').textContent = r ? 'Réunion n° ' + r.id : 'Nouvelle réunion';
+  document.getElementById('r-titre').value = r ? r.titre || '' : '';
+  remplirSelect('r-type', DB.listes.typesReunion, '— Choisir —', r ? r.type : '');
+  document.getElementById('r-date').value = r ? r.date || '' : today();
+  document.getElementById('r-heure').value = r ? r.heure || '' : '';
+  document.getElementById('r-lieu').value = r ? r.lieu || '' : '';
+  document.getElementById('r-odj').value = r ? r.odj || '' : '';
+  document.getElementById('r-cr').value = r ? r.cr || '' : '';
+  remplirSelect('r-statut', DB.listes.statutsReunions, '— Choisir —', r ? r.statut : 'Planifiée');
+  document.getElementById('r-date-classement').value = r ? r.dateClassement || '' : '';
+  majStatutReunion();
+
+  // Présents : participants habituels + présents déjà enregistrés absents de la liste
+  const coches = r ? (r.presents || []) : [];
+  const noms = DB.listes.presents.slice();
+  coches.forEach(function(n) { if (noms.indexOf(n) < 0) noms.push(n); });
+  document.getElementById('r-presents').innerHTML = noms.length
+    ? noms.map(function(n) {
+        return '<label><input type="checkbox" class="chk-present" value="' + esc(n) + '"' + (coches.indexOf(n) >= 0 ? ' checked' : '') + '> ' + esc(n) + '</label>';
+      }).join('')
+    : '<span class="form-hint">Aucun participant dans la liste.</span>';
+
+  document.getElementById('r-actions-section').hidden = !r;
+  document.getElementById('btn-suppr-reunion').hidden = !r;
+  document.getElementById('btn-imprimer-reunion').hidden = !r;
+  if (r) renderActionsLiees(r.id);
+  ouvrirModal('modal-reunion');
+}
+function majStatutReunion() {
+  const classee = document.getElementById('r-statut').value === 'Classée';
+  document.getElementById('r-bloc-classement').hidden = !classee;
+  if (classee && !document.getElementById('r-date-classement').value) {
+    document.getElementById('r-date-classement').value = today();
+  }
+}
+function renderActionsLiees(reunionId) {
+  const acts = DB.actions.filter(function(a) { return a.reunionId == reunionId; });
+  const closes = acts.filter(function(a) { return actionEstClose(a.statut); }).length;
+  document.getElementById('r-actions-compteur').textContent = closes + ' / ' + acts.length + ' soldée' + (closes > 1 ? 's' : '');
+  document.getElementById('r-actions-liees').innerHTML = acts.length
+    ? '<ul class="historique-liste">' + acts.map(function(a) {
+        return '<li><span class="cellule-remarque">' + a.id + '</span>'
+          + '<span class="objet">' + esc(a.objet) + (a.responsable ? ' <span class="cellule-remarque">— ' + esc(a.responsable) + '</span>' : '') + '</span>'
+          + '<span class="' + (isRetard(a.echeance, a.statut) ? 'retard' : '') + '">' + fmtDate(a.echeance) + '</span>'
+          + badgeStatut(a.statut)
+          + '<button type="button" class="badge-voir" onclick="ouvrirActionDepuisReunion(' + a.id + ')">Voir ↗</button></li>';
+      }).join('') + '</ul>'
+    : '<div class="fiche-contact">Aucune action liée.</div>';
+}
+function obstaclesClassementReunion(reunionId) {
+  return DB.actions.filter(function(a) { return a.reunionId == reunionId && !actionEstClose(a.statut); })
+    .map(function(a) { return 'Action n° ' + a.id + ' — ' + (a.objet || 'sans objet').slice(0, 60) + ' (' + (a.statut || 'sans statut') + ')'; });
+}
+function lireReunionFormulaire() {
+  const statut = document.getElementById('r-statut').value;
+  return {
+    titre:   document.getElementById('r-titre').value.trim(),
+    type:    document.getElementById('r-type').value,
+    date:    document.getElementById('r-date').value,
+    heure:   document.getElementById('r-heure').value,
+    lieu:    document.getElementById('r-lieu').value,
+    odj:     document.getElementById('r-odj').value,
+    cr:      document.getElementById('r-cr').value,
+    statut:  statut,
+    dateClassement: statut === 'Classée' ? document.getElementById('r-date-classement').value : '',
+    presents: Array.prototype.map.call(document.querySelectorAll('.chk-present:checked'), function(c) { return c.value; })
+  };
+}
+// Enregistre la fiche ; renvoie true si c'est fait. fermer=false garde la fiche ouverte.
+function saveReunion(fermer) {
+  const f = lireReunionFormulaire();
+  if (!f.titre) { message('Le titre est obligatoire.'); return false; }
+  if (!f.date) { message('La date de la réunion est obligatoire.'); return false; }
+  if (f.statut === 'Classée' && editingReunionId) {
+    const obs = obstaclesClassementReunion(editingReunionId);
+    if (obs.length) {
+      message('Cette réunion ne peut pas être classée.',
+        (obs.length > 1 ? obs.length + ' actions ne sont pas soldées :\n\n' : 'Une action n\'est pas soldée :\n\n')
+        + obs.slice(0, 8).join('\n') + (obs.length > 8 ? '\n… et ' + (obs.length - 8) + ' autre(s)' : '')
+        + '\n\nTerminez ou annulez ces actions, puis classez la réunion.');
+      return false;
+    }
+  }
+  if (editingReunionId) {
+    const idx = DB.reunions.findIndex(function(x) { return x.id === editingReunionId; });
+    DB.reunions[idx] = Object.assign({}, DB.reunions[idx], f);
+  } else {
+    f.id = nextId('r');
+    DB.reunions.push(f);
+    editingReunionId = f.id;
+  }
+  sauverDB();
+  if (fermer !== false) fermerModal('modal-reunion');
+  renderTout();
+  return true;
+}
+function supprimerReunion(id) {
+  const r = trouverReunion(id);
+  if (!r) return;
+  const nb = DB.actions.filter(function(a) { return a.reunionId == id; }).length;
+  if (nb) {
+    message('Suppression impossible.', 'La réunion « ' + r.titre + ' » a ' + nb + ' action' + (nb > 1 ? 's' : '') + ' liée' + (nb > 1 ? 's' : '') + '. Supprimez-les ou rattachez-les à une autre réunion d\'abord.');
+    return;
+  }
+  confirmer('Supprimer cette réunion ?', '« ' + r.titre + ' » du ' + fmtDate(r.date) + '\nCette suppression est définitive.', 'Supprimer', function() {
+    DB.reunions = DB.reunions.filter(function(x) { return x.id !== id; });
+    sauverDB();
+    fermerModal('modal-reunion');
+    renderTout();
+  }, true);
+}
+function ajouterActionDepuisReunion() {
+  if (!saveReunion(false)) return;
+  const rid = editingReunionId;
+  document.getElementById('modal-reunion').hidden = true;
+  retourReunionId = rid;
+  ouvrirAction(null, rid);
+}
+function ouvrirActionDepuisReunion(aid) {
+  if (!saveReunion(false)) return;
+  const rid = editingReunionId;
+  document.getElementById('modal-reunion').hidden = true;
+  retourReunionId = rid;
+  ouvrirAction(aid);
+}
+
+// =====================================================
+// ACTIONS — liste
+// =====================================================
+function resetFiltresActions() {
+  filtreReunionActions = null;
+  ['search-actions', 'filter-actions-statut', 'filter-actions-reunion'].forEach(function(i) { document.getElementById(i).value = ''; });
+}
+function trierActions(cle) { actSens = sensSuivant(actTri, actSens, cle); actTri = cle; renderActions(); }
+function actionsFiltrees() {
+  const vStat = document.getElementById('filter-actions-statut').value;
+  const vReu = document.getElementById('filter-actions-reunion').value;
+  const search = document.getElementById('search-actions').value.trim().toLowerCase();
+  return DB.actions.filter(function(a) {
+    if (vStat === '__retard__' && !isRetard(a.echeance, a.statut)) return false;
+    if (vStat === '__ouvertes__' && actionEstClose(a.statut)) return false;
+    if (vStat && vStat.indexOf('__') !== 0 && a.statut !== vStat) return false;
+    if (vReu === '__sans__' && a.reunionId) return false;
+    if (vReu && vReu !== '__sans__' && String(a.reunionId) !== vReu) return false;
+    if (search && ((a.objet || '') + ' ' + (a.responsable || '')).toLowerCase().indexOf(search) < 0) return false;
+    return true;
+  }).sort(function(a, b) {
+    let c = 0;
+    if (actTri === 'id') c = a.id - b.id;
+    else if (actTri === 'objet') c = cmpTexte(a.objet, b.objet);
+    else if (actTri === 'responsable') c = cmpTexte(a.responsable, b.responsable);
+    else if (actTri === 'priorite') {
+      const ordre = { 'Urgente': 0, 'Haute': 1, 'Normale': 2, 'Basse': 3 };
+      c = (a.priorite in ordre ? ordre[a.priorite] : 9) - (b.priorite in ordre ? ordre[b.priorite] : 9);
+    }
+    else if (actTri === 'statut') c = cmpTexte(a.statut, b.statut);
+    else if (actTri === 'realisee') c = (a.dateRealisee || '9999').localeCompare(b.dateRealisee || '9999');
+    else if (actTri === 'reunion') {
+      const ra = a.reunionId ? trouverReunion(a.reunionId) : null, rb = b.reunionId ? trouverReunion(b.reunionId) : null;
+      c = ((ra && ra.date) || '').localeCompare((rb && rb.date) || '');
+    }
+    else {   // échéance (ordre croissant : les actions soldées en dernier)
+      c = (actionEstClose(a.statut) ? 1 : 0) - (actionEstClose(b.statut) ? 1 : 0)
+        || (a.echeance || '9999').localeCompare(b.echeance || '9999');
+    }
+    if (actSens === 'desc') c = -c;
+    return c || (a.echeance || '9999').localeCompare(b.echeance || '9999') || a.id - b.id;
+  });
+}
+function renderActions() {
+  const fStat = document.getElementById('filter-actions-statut');
+  const vStat = fStat.value;
+  fStat.innerHTML = '<option value="">Tous statuts</option><option value="__retard__">⚠️ En retard</option><option value="__ouvertes__">Non soldées</option>'
+    + DB.listes.statutsActions.map(function(s) { return '<option value="' + esc(s) + '">' + esc(s) + '</option>'; }).join('');
+  fStat.value = vStat;
+
+  const fReu = document.getElementById('filter-actions-reunion');
+  const vReu = filtreReunionActions ? String(filtreReunionActions) : fReu.value;
+  const reus = DB.reunions.slice().sort(function(a, b) { return (b.date || '').localeCompare(a.date || ''); });
+  fReu.innerHTML = '<option value="">Toutes réunions</option><option value="__sans__">Sans réunion</option>'
+    + reus.map(function(r) { return '<option value="' + r.id + '">' + fmtDate(r.date) + ' — ' + esc(r.titre) + '</option>'; }).join('');
+  fReu.value = vReu;
+  filtreReunionActions = null;   // le choix est maintenant porté par la liste déroulante
+
+  const search = document.getElementById('search-actions').value.trim();
+  document.getElementById('reset-actions').disabled = !(fStat.value || fReu.value || search);
+  const items = actionsFiltrees();
+  document.getElementById('actions-count').textContent = items.length + ' action' + (items.length > 1 ? 's' : '')
+    + (items.length !== DB.actions.length ? ' sur ' + DB.actions.length : '');
+  document.getElementById('list-actions').innerHTML = items.length
+    ? tableActions(items)
+    : '<div class="empty-state">' + (DB.actions.length ? 'Aucune action ne correspond.' : 'Aucune action enregistrée pour l\'instant.') + '</div>';
+}
+function tableActions(items) {
+  return '<div class="table-scroll"><table class="heures-table"><thead><tr>'
+    + thTri('N°', 'id', actTri, actSens, 'trierActions') + thTri('Objet', 'objet', actTri, actSens, 'trierActions')
+    + thTri('Responsable', 'responsable', actTri, actSens, 'trierActions') + thTri('Priorité', 'priorite', actTri, actSens, 'trierActions')
+    + thTri('Échéance', 'echeance', actTri, actSens, 'trierActions') + thTri('Statut', 'statut', actTri, actSens, 'trierActions')
+    + thTri('Terminée le', 'realisee', actTri, actSens, 'trierActions') + thTri('Réunion', 'reunion', actTri, actSens, 'trierActions')
+    + '</tr></thead><tbody>'
+    + items.map(function(a) {
+      const r = a.reunionId ? trouverReunion(a.reunionId) : null;
+      const retard = isRetard(a.echeance, a.statut);
+      return '<tr class="ligne-clic" onclick="ouvrirAction(' + a.id + ')">'
+        + '<td class="cellule-remarque">' + a.id + '</td>'
+        + '<td><strong>' + esc(a.objet) + '</strong></td>'
+        + '<td>' + esc(a.responsable || '—') + '</td>'
+        + '<td>' + esc(a.priorite || '—') + '</td>'
+        + '<td' + (retard ? ' class="retard"' : '') + '>' + fmtDate(a.echeance) + (retard ? ' ⚠️' : '') + '</td>'
+        + '<td>' + badgeStatut(a.statut) + '</td>'
+        + '<td>' + (a.dateRealisee ? fmtDate(a.dateRealisee) : '—') + '</td>'
+        + '<td>' + (r ? '<button type="button" class="lien" onclick="event.stopPropagation();ouvrirReunion(' + r.id + ')">' + fmtDate(r.date) + ' — ' + esc(r.titre) + '</button>' : '—') + '</td>'
+        + '</tr>';
+    }).join('') + '</tbody></table></div>';
+}
+
+// =====================================================
+// ACTIONS — fiche
+// =====================================================
+function ouvrirAction(id, reunionId) {
+  editingActionId = id;
+  const a = id ? trouverAction(id) : null;
+  document.getElementById('modal-action-title').textContent = a ? 'Action n° ' + a.id : 'Nouvelle action';
+  document.getElementById('a-objet').value = a ? a.objet || '' : '';
+  document.getElementById('a-responsable').value = a ? a.responsable || '' : '';
+  document.getElementById('dl-responsables').innerHTML = DB.listes.responsables.map(function(n) { return '<option value="' + esc(n) + '">'; }).join('');
+  document.getElementById('a-priorite').value = a ? a.priorite || '' : '';
+  document.getElementById('a-date-enregistrement').value = a ? a.dateEnregistrement || '' : today();
+  document.getElementById('a-echeance').value = a ? a.echeance || '' : '';
+  const reus = DB.reunions.slice().sort(function(x, y) { return (y.date || '').localeCompare(x.date || ''); });
+  const sel = document.getElementById('a-reunion');
+  sel.innerHTML = '<option value="">—</option>' + reus.map(function(r) {
+    return '<option value="' + r.id + '">' + r.id + ' · ' + fmtDate(r.date) + ' — ' + esc(r.titre) + '</option>';
+  }).join('');
+  sel.value = a ? (a.reunionId ? String(a.reunionId) : '') : (reunionId ? String(reunionId) : '');
+  remplirSelect('a-statut', DB.listes.statutsActions, '— Choisir —', a ? a.statut : 'En cours');
+  document.getElementById('a-date-realisee').value = a ? a.dateRealisee || '' : '';
+  document.getElementById('a-notes').value = a ? a.notes || '' : '';
+  document.getElementById('btn-suppr-action').hidden = !a;
+  majDateRealisee();
+  ouvrirModal('modal-action');
+}
+function majDateRealisee() {
+  const terminee = document.getElementById('a-statut').value === 'Terminée';
+  document.getElementById('a-date-realisee-group').hidden = !terminee;
+  if (terminee && !document.getElementById('a-date-realisee').value) {
+    document.getElementById('a-date-realisee').value = today();
+  }
+}
+function saveAction() {
+  const objet = document.getElementById('a-objet').value.trim();
+  if (!objet) { message('L\'objet de l\'action est obligatoire.'); return; }
+  const echeance = document.getElementById('a-echeance').value;
+  if (!echeance) { message('L\'échéance est obligatoire.'); return; }
+  const statut = document.getElementById('a-statut').value;
+  const rSel = document.getElementById('a-reunion').value;
+  // Une réunion classée est soldée : on ne peut pas y rattacher une action non soldée.
+  if (rSel) {
+    const r = trouverReunion(rSel);
+    if (r && r.statut === 'Classée' && !actionEstClose(statut)) {
+      message('Réunion classée.', 'La réunion n° ' + r.id + ' « ' + (r.titre || '') + ' » est classée : toutes ses suites sont soldées. '
+        + 'Une action « ' + (statut || 'sans statut') + ' » ne peut pas y être rattachée. '
+        + 'Repassez d\'abord la réunion au statut « Tenue », ou rattachez l\'action à une autre réunion.');
+      return;
+    }
+  }
+  const obj = {
+    objet: objet,
+    responsable: document.getElementById('a-responsable').value.trim(),
+    priorite: document.getElementById('a-priorite').value,
+    dateEnregistrement: document.getElementById('a-date-enregistrement').value,
+    echeance: echeance,
+    statut: statut,
+    dateRealisee: statut === 'Terminée' ? document.getElementById('a-date-realisee').value : '',
+    reunionId: rSel ? parseInt(rSel, 10) : null,
+    notes: document.getElementById('a-notes').value
+  };
+  if (editingActionId) {
+    const idx = DB.actions.findIndex(function(x) { return x.id === editingActionId; });
+    DB.actions[idx] = Object.assign({}, DB.actions[idx], obj);
+  } else {
+    obj.id = nextId('a');
+    DB.actions.push(obj);
+  }
+  sauverDB();
+  fermerModal('modal-action');
+  renderTout();
+}
+function supprimerAction(id) {
+  const a = trouverAction(id);
+  if (!a) return;
+  confirmer('Supprimer cette action ?', '« ' + a.objet + ' »\nCette suppression est définitive.', 'Supprimer', function() {
+    DB.actions = DB.actions.filter(function(x) { return x.id !== id; });
+    sauverDB();
+    fermerModal('modal-action');
+    renderTout();
+  }, true);
+}
+
+// =====================================================
+// PARAMÈTRES
+// =====================================================
+function remplirParams() {
+  document.getElementById('p-asso').value = DB.params.asso || '';
+  document.getElementById('p-types').value = DB.listes.typesReunion.join('\n');
+  document.getElementById('p-presents').value = DB.listes.presents.join('\n');
+  document.getElementById('p-responsables').value = DB.listes.responsables.join('\n');
+  document.getElementById('params-msg').textContent = '';
+}
+function lignes(id) {
+  return document.getElementById(id).value.split('\n').map(function(s) { return s.trim(); })
+    .filter(function(s, i, t) { return s && t.indexOf(s) === i; });
+}
+function saveParams() {
+  DB.params.asso = document.getElementById('p-asso').value.trim();
+  DB.listes.typesReunion = lignes('p-types');
+  DB.listes.presents = lignes('p-presents');
+  DB.listes.responsables = lignes('p-responsables');
+  sauverDB();
+  renderTout();
+  remplirParams();
+  document.getElementById('params-msg').textContent = 'Paramètres enregistrés.';
+}
+
+// =====================================================
+// DONNÉES : EXPORT / IMPORT / RÉINITIALISATION
+// =====================================================
+function exporterDonnees() {
+  const d = new Date(), p = function(n) { return String(n).padStart(2, '0'); };
+  const nom = 'reunions-actions-demo_' + today() + '_' + p(d.getHours()) + 'h' + p(d.getMinutes()) + '.json';
+  DB.meta.modifie = false;
+  const blob = new Blob([JSON.stringify(DB, null, 2)], { type: 'application/json' });
+  const url = URL.createObjectURL(blob);
+  const lien = document.createElement('a');
+  lien.href = url; lien.download = nom;
+  document.body.appendChild(lien); lien.click(); document.body.removeChild(lien);
+  setTimeout(function() { URL.revokeObjectURL(url); }, 100);
+  sauverDB(false);
+}
+function importerDonnees(evt) {
+  const file = evt.target.files[0];
+  evt.target.value = '';
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = function(e) {
+    let imp;
+    try { imp = JSON.parse(e.target.result); }
+    catch (err) { message('Fichier JSON invalide, import impossible.', err.message); return; }
+    if (!imp || typeof imp !== 'object' || !Array.isArray(imp.reunions) || !Array.isArray(imp.actions)) {
+      message('Ce fichier n\'est pas une sauvegarde reconnue.', 'Il doit contenir des réunions et des actions. Vos données actuelles sont intactes.');
+      return;
+    }
+    const tousEntiers = imp.reunions.concat(imp.actions).every(function(x) {
+      if (x && typeof x.id === 'string' && /^\d+$/.test(x.id)) x.id = parseInt(x.id, 10);
+      return x && Number.isInteger(x.id);
+    });
+    if (!tousEntiers) { message('Sauvegarde invalide.', 'Une fiche a un numéro qui n\'est pas un nombre entier. Vos données actuelles sont intactes.'); return; }
+    confirmer('Remplacer les données actuelles ?',
+      imp.reunions.length + ' réunion(s) et ' + imp.actions.length + ' action(s) seront importées.\n'
+      + 'Les ' + DB.reunions.length + ' réunion(s) et ' + DB.actions.length + ' action(s) actuelles seront remplacées.',
+      'Importer', function() {
+        const L = imp.listes || {};
+        DB = {
+          reunions: imp.reunions,
+          actions: imp.actions,
+          params: { asso: (imp.params && imp.params.asso) || DB.params.asso || '' },
+          listes: {
+            typesReunion: Array.isArray(L.typesReunion) ? L.typesReunion : DB.listes.typesReunion,
+            presents: Array.isArray(L.presents) ? L.presents : DB.listes.presents,
+            responsables: Array.isArray(L.responsables) ? L.responsables : DB.listes.responsables,
+            statutsActions: Array.isArray(L.statutsActions) ? L.statutsActions : DB.listes.statutsActions,
+            statutsReunions: Array.isArray(L.statutsReunions) ? L.statutsReunions : DB.listes.statutsReunions
+          },
+          nextId: { r: (imp.nextId && imp.nextId.r) || 1, a: (imp.nextId && imp.nextId.a) || 1 },
+          meta: { modifie: false }
+        };
+        completerDB();
+        sauverDB(false);
+        resetFiltresReunions(); resetFiltresActions();
+        renderTout();
+        message('Import terminé.', DB.reunions.length + ' réunion(s) et ' + DB.actions.length + ' action(s).');
+      });
+  };
+  reader.readAsText(file);
+}
+function demanderViderDonnees() {
+  confirmer('Vider toutes les données ?',
+    'Les ' + DB.reunions.length + ' réunion(s), ' + DB.actions.length + ' action(s) et les paramètres de ce navigateur seront supprimés définitivement.\nPensez à exporter avant.',
+    'Tout supprimer', function() {
+      DB = copie(DB_DEFAUT);
+      completerDB();
+      sauverDB();
+      resetFiltresReunions(); resetFiltresActions();
+      if (ongletCourant === 'parametres') remplirParams();
+      renderTout();
+    }, true);
+}
+function demanderRechargerDemo() {
+  confirmer('Remettre les données de démo ?',
+    'Les données actuelles de ce navigateur seront remplacées par les réunions et actions fictives d\'origine.',
+    'Remettre la démo', function() {
+      DB = donneesDemo();
+      completerDB();
+      sauverDB(false);
+      resetFiltresReunions(); resetFiltresActions();
+      if (ongletCourant === 'parametres') remplirParams();
+      renderTout();
+    });
+}
+
+// =====================================================
+// IMPRESSION (dans la page, comme Adhérents & Cotisations)
+// =====================================================
+function impressionEnteteHtml() {
+  return '<div class="impression-entete"><div><div class="impression-titre-app"><span class="impression-logo">📅</span>' + esc(nomAsso()) + '</div>'
+    + '<div class="impression-soustitre">Réunions et actions</div></div>'
+    + '<div class="impression-date">' + fmtDate(today()) + '</div></div><div class="impression-trait"></div>';
+}
+function impressionPiedHtml(section) {
+  return '<div class="impression-pied"><div>Imprimé le ' + fmtMaintenant() + '</div><div>' + esc(nomAsso()) + ' — ' + esc(section) + '</div></div>';
+}
+function imprimer(html) {
+  document.getElementById('impression').innerHTML = html;
+  window.print();
+}
+function tableActionsImpr(acts) {
+  return '<table><thead><tr><th>N°</th><th>Objet</th><th>Responsable</th><th>Échéance</th><th>Statut</th></tr></thead><tbody>'
+    + acts.map(function(a) {
+      const ret = isRetard(a.echeance, a.statut);
+      return '<tr><td>' + a.id + '</td><td class="impression-col-principale">' + esc(a.objet) + '</td><td>' + esc(a.responsable || '—') + '</td>'
+        + '<td' + (ret ? ' class="impression-alerte"' : '') + '>' + fmtDate(a.echeance) + (ret ? ' (retard)' : '') + '</td><td>' + esc(a.statut || '—') + '</td></tr>';
+    }).join('') + '</tbody></table>';
+}
+function imprimerReunion(id) {
+  const r = trouverReunion(id);
+  if (!r) return;
+  const acts = DB.actions.filter(function(a) { return a.reunionId == id; });
+  imprimer(impressionEnteteHtml()
+    + '<h2>' + esc(r.titre) + '</h2>'
+    + '<div>' + fmtDate(r.date) + (r.heure ? ' à ' + esc(r.heure).replace(':', 'h') : '') + (r.lieu ? ' — ' + esc(r.lieu) : '')
+    + (r.type ? ' — ' + esc(r.type) : '') + (r.statut ? ' — ' + esc(r.statut) : '') + '</div>'
+    + '<div class="impression-sous-titre">Présents</div><div>' + ((r.presents || []).length ? r.presents.map(esc).join(', ') : '<span class="impression-vide">Non renseigné</span>') + '</div>'
+    + '<div class="impression-sous-titre">Ordre du jour</div><div class="impression-texte">' + (esc(r.odj) || '<span class="impression-vide">Non renseigné</span>') + '</div>'
+    + '<div class="impression-sous-titre">Compte-rendu</div><div class="impression-texte">' + (esc(r.cr) || '<span class="impression-vide">Non renseigné</span>') + '</div>'
+    + '<div class="impression-sous-titre">Actions (' + acts.length + ')</div>' + (acts.length ? tableActionsImpr(acts) : '<div class="impression-vide">Aucune action.</div>')
+    + impressionPiedHtml('Réunion n° ' + r.id));
+}
+function imprimerActions() {
+  // Imprime la liste telle qu'elle est filtrée et triée à l'écran
+  const acts = actionsFiltrees();
+  imprimer(impressionEnteteHtml()
+    + '<h2>Actions (' + acts.length + ')</h2>'
+    + (acts.length ? tableActionsImpr(acts) : '<div class="impression-vide">Aucune action.</div>')
+    + impressionPiedHtml('Actions'));
+}
+
+// Touche Échap : ferme la fenêtre du dessus
+document.addEventListener('keydown', function(e) {
+  if (e.key !== 'Escape') return;
+  const ordre = ['modal-confirm', 'modal-action', 'modal-reunion'];
+  for (let i = 0; i < ordre.length; i++) {
+    if (!document.getElementById(ordre[i]).hidden) { fermerModal(ordre[i]); break; }
+  }
+});
+
+// =====================================================
+// DÉMARRAGE
+// =====================================================
+chargerDB();
+if (stockageOk) { try { if (!localStorage.getItem(STORAGE_KEY)) sauverDB(false); } catch (e) { stockageOk = false; } }
+renderTout();
+</script>
+</body>
+</html>
